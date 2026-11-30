@@ -6,6 +6,8 @@ import { isComposingKeyEvent } from "../../lib/utils/keyboard";
 import { Input } from "../ui/Input";
 import { Button } from "../ui/Button";
 import { SettingContainer } from "../ui/SettingContainer";
+import { commands } from "@/bindings";
+import { type } from "@tauri-apps/plugin-os";
 
 interface CustomWordsProps {
   descriptionMode?: "inline" | "tooltip";
@@ -38,6 +40,29 @@ export const CustomWords: React.FC<CustomWordsProps> = React.memo(
         }
         updateSetting("custom_words", [...customWords, normalizedWord]);
         setNewWord("");
+      }
+    };
+
+    const isMac = type() === "macos";
+    const handleImportWispr = async () => {
+      const result = await commands.readWisprFlowWords();
+      if (result.status === "error") {
+        notify({ title: result.error });
+        return;
+      }
+      const known = new Set(customWords.map((w) => w.toLowerCase()));
+      const added = result.data
+        .map(normalizeCustomWord)
+        .filter(
+          (w) => w && !known.has(w.toLowerCase()) && known.add(w.toLowerCase()),
+        );
+      if (added.length > 0) {
+        updateSetting("custom_words", [...customWords, ...added]);
+      } else {
+        notify({
+          title: t("settings.advanced.customWords.nothingToImport"),
+          level: "warning",
+        });
       }
     };
 
@@ -87,6 +112,16 @@ export const CustomWords: React.FC<CustomWordsProps> = React.memo(
             >
               {t("settings.advanced.customWords.add")}
             </Button>
+            {isMac && (
+              <Button
+                onClick={handleImportWispr}
+                disabled={isUpdating("custom_words")}
+                variant="secondary"
+                size="md"
+              >
+                {t("settings.advanced.customWords.importWispr")}
+              </Button>
+            )}
           </div>
         </SettingContainer>
         {customWords.length > 0 && (

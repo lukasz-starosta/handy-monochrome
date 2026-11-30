@@ -8,6 +8,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { platform } from "@tauri-apps/plugin-os";
+import { listen } from "@tauri-apps/api/event";
 import {
   checkAccessibilityPermission,
   checkMicrophonePermission,
@@ -102,6 +103,14 @@ function App() {
 
   useEffect(() => {
     checkOnboardingStatus();
+  }, []);
+
+  // The History shortcut and tray item open the window on History.
+  useEffect(() => {
+    const unlisten = listen("show-history", () => setCurrentSection("history"));
+    return () => {
+      unlisten.then((fn) => fn());
+    };
   }, []);
 
   // Initialize RTL direction when language changes

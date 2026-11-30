@@ -920,6 +920,45 @@ pub fn update_custom_words(app: AppHandle, words: Vec<String>) -> Result<(), Str
     Ok(())
 }
 
+/// Read the dictionary Wispr Flow keeps on this Mac (its words, not snippets
+/// or replacements, which Handy has no equivalent for). Read-only: the file is
+/// never written, and Wispr Flow may keep running.
+#[tauri::command]
+#[specta::specta]
+pub fn read_wispr_flow_words() -> Result<Vec<String>, String> {
+    use rusqlite::{Connection, OpenFlags};
+
+    let home = std::env::var("HOME").map_err(|_| "Home folder not found".to_string())?;
+    let path =
+        std::path::Path::new(&home).join("Library/Application Support/Wispr Flow/flow.sqlite");
+    if !path.exists() {
+        return Err("Wispr Flow's dictionary was not found on this Mac".to_string());
+    }
+
+    let conn = Connection::open_with_flags(
+        &path,
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )
+    .map_err(|e| format!("Could not open Wispr Flow's dictionary: {e}"))?;
+
+    let mut stmt = conn
+        .prepare(
+            "SELECT phrase FROM Dictionary \
+             WHERE isDeleted = 0 AND isSnippet = 0 \
+               AND (replacement IS NULL OR replacement = '') \
+             ORDER BY frequencyUsed DESC",
+        )
+        .map_err(|e| format!("Unexpected Wispr Flow dictionary format: {e}"))?;
+    let words = stmt
+        .query_map([], |row| row.get::<_, String>(0))
+        .map_err(|e| format!("Could not read Wispr Flow's dictionary: {e}"))?
+        .filter_map(Result::ok)
+        .map(|w| w.split_whitespace().collect::<Vec<_>>().join(" "))
+        .filter(|w| !w.is_empty() && w.chars().count() <= 50)
+        .collect();
+    Ok(words)
+}
+
 #[tauri::command]
 #[specta::specta]
 pub fn change_word_correction_threshold_setting(
@@ -1493,6 +1532,27 @@ pub fn change_show_tray_icon_setting(app: AppHandle, enabled: bool) -> Result<()
 
     // Apply change immediately
     tray::set_tray_visibility(&app, enabled);
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_show_dock_icon_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.show_dock_icon = enabled;
+    settings::write_settings(&app, settings);
+
+    #[cfg(target_os = "macos")]
+    {
+        let policy = if enabled {
+            tauri::ActivationPolicy::Regular
+        } else {
+            tauri::ActivationPolicy::Accessory
+        };
+        app.set_activation_policy(policy)
+            .map_err(|e| format!("Failed to set activation policy: {}", e))?;
+    }
 
     Ok(())
 }

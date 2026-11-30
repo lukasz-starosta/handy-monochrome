@@ -39,18 +39,10 @@ const MIRRORS: &[&str] = &["https://blob.handy.computer"];
 /// previous generator until onboarding moves to the package's recommendations.
 /// `(id, rank, recommended)`: rank is the editorial sort position (lower =
 /// higher); recommended is the small badged onboarding subset.
-const HANDY_RANKING: &[(&str, u32, bool)] = &[
-    ("parakeet-unified-en-0.6b", 1, true),
-    ("nemotron-3.5-asr-streaming-0.6b", 2, true),
-    ("canary-180m-flash", 3, true),
-    ("cohere-transcribe-03-2026", 4, true),
-    ("whisper-medium", 5, true),
-    ("Voxtral-Mini-4B-Realtime-2602", 6, false),
-    ("parakeet-tdt-0.6b-v3", 7, false),
-    ("parakeet-tdt-0.6b-v2", 8, false),
-    ("Qwen3-ASR-0.6B", 9, false),
-    ("Fun-ASR-MLT-Nano-2512", 10, false),
-];
+/// Fork: Handy offers one model only. Parakeet Ultra is fast on Apple Silicon
+/// (same size and speed as Parakeet v3, lower error rate) and detects English
+/// and 24 other European languages, Polish included, on its own.
+const HANDY_RANKING: &[(&str, u32, bool)] = &[("parakeet-ultra", 1, true)];
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -337,6 +329,7 @@ pub fn offers_language(identity: &str) -> bool {
 pub static CATALOG: Lazy<Vec<ModelDescriptor>> = Lazy::new(|| {
     transcription_models()
         .filter(|m| m.is_offered())
+        .filter(|m| HANDY_RANKING.iter().any(|(id, _, _)| *id == m.id))
         .map(ModelDescriptor::from)
         .collect()
 });
@@ -527,8 +520,10 @@ mod tests {
 
     #[test]
     fn all_flat_asr_models_are_offered_at_the_package_default() {
+        // Fork: only the ranked model is offered; it must still use the default quant.
         for m in transcription_models()
             .filter(|m| m.default_file().is_some_and(|f| !f.filename.contains('/')))
+            .filter(|m| HANDY_RANKING.iter().any(|(id, _, _)| *id == m.id))
         {
             let id = format!("{}/{}", m.repository, m.default_file().unwrap().filename);
             let desc = CATALOG

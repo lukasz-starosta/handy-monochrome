@@ -1063,6 +1063,17 @@ impl ShortcutAction for CancelAction {
     }
 }
 
+// Open History Action: brings up the window on the History page.
+struct OpenHistoryAction;
+
+impl ShortcutAction for OpenHistoryAction {
+    fn start(&self, app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {
+        crate::open_history(app);
+    }
+
+    fn stop(&self, _app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {}
+}
+
 // Test Action
 struct TestAction;
 
@@ -1102,6 +1113,10 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
     map.insert(
         "cancel".to_string(),
         Arc::new(CancelAction) as Arc<dyn ShortcutAction>,
+    );
+    map.insert(
+        "open_history".to_string(),
+        Arc::new(OpenHistoryAction) as Arc<dyn ShortcutAction>,
     );
     map.insert(
         "test".to_string(),

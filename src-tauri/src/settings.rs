@@ -148,10 +148,11 @@ pub enum OverlayStyle {
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Type, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum ModelUnloadTimeout {
+    /// Fork default: keep the model in memory so every dictation starts instantly.
+    #[default]
     Never,
     Immediately,
     Min2,
-    #[default]
     Min5,
     Min10,
     Min15,
@@ -518,6 +519,10 @@ pub struct AppSettings {
     pub keyboard_implementation: KeyboardImplementation,
     #[serde(default = "default_show_tray_icon")]
     pub show_tray_icon: bool,
+    /// macOS: keep a Dock icon (and Cmd-Tab entry). Off by default: Handy is a
+    /// background dictation tool, the settings window still opens without it.
+    #[serde(default = "default_show_dock_icon")]
+    pub show_dock_icon: bool,
     #[serde(default = "default_paste_delay_ms")]
     pub paste_delay_ms: u64,
     #[serde(default = "default_paste_delay_after_ms")]
@@ -691,7 +696,7 @@ fn default_auto_submit() -> bool {
 }
 
 fn default_history_limit() -> usize {
-    5
+    500
 }
 
 fn default_recording_retention_period() -> RecordingRetentionPeriod {
@@ -722,6 +727,10 @@ fn default_app_language() -> String {
 
 fn default_show_tray_icon() -> bool {
     true
+}
+
+fn default_show_dock_icon() -> bool {
+    false
 }
 
 fn default_post_process_provider_id() -> String {
@@ -997,6 +1006,20 @@ pub fn get_default_settings() -> AppSettings {
             current_binding: default_post_process_shortcut.to_string(),
         },
     );
+    #[cfg(target_os = "macos")]
+    let default_history_shortcut = "option+shift+h";
+    #[cfg(not(target_os = "macos"))]
+    let default_history_shortcut = "ctrl+alt+h";
+    bindings.insert(
+        "open_history".to_string(),
+        ShortcutBinding {
+            id: "open_history".to_string(),
+            name: "Open History".to_string(),
+            description: "Opens your past transcriptions.".to_string(),
+            default_binding: default_history_shortcut.to_string(),
+            current_binding: default_history_shortcut.to_string(),
+        },
+    );
     bindings.insert(
         "cancel".to_string(),
         ShortcutBinding {
@@ -1059,6 +1082,7 @@ pub fn get_default_settings() -> AppSettings {
         airpods_mode: false,
         keyboard_implementation: KeyboardImplementation::default(),
         show_tray_icon: default_show_tray_icon(),
+        show_dock_icon: default_show_dock_icon(),
         paste_delay_ms: default_paste_delay_ms(),
         paste_delay_after_ms: default_paste_delay_after_ms(),
         reliable_paste: false,
@@ -1472,8 +1496,15 @@ fn self_update_possible() -> bool {
 pub fn update_checks_forced_disabled() -> bool {
     use std::sync::OnceLock;
     static IS_UPDATER_DISABLED: OnceLock<bool> = OnceLock::new();
-    *IS_UPDATER_DISABLED
-        .get_or_init(|| utils::env_flag_enabled("HANDY_DISABLE_UPDATER") || !self_update_possible())
+    // Fork: never self-update. An update would replace this build with the
+    // official one and drop the fork's changes; pull upstream into the fork instead.
+    *IS_UPDATER_DISABLED.get_or_init(|| {
+        let _ = (
+            utils::env_flag_enabled("HANDY_DISABLE_UPDATER"),
+            self_update_possible(),
+        );
+        true
+    })
 }
 
 /// Effective updater state: the user's stored preference, overridden to `false`

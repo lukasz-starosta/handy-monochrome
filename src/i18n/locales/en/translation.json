@@ -3,6 +3,7 @@
     "settings": "Settings...",
     "checkUpdates": "Check for Updates...",
     "copyLastTranscript": "Copy Last Transcript",
+    "history": "History",
     "unloadModel": "Unload Model",
     "model": "Model",
     "quit": "Quit",
@@ -341,6 +342,10 @@
             "name": "Transcribe Shortcut",
             "description": "The keyboard shortcut to record and transcribe your voice."
           },
+          "open_history": {
+            "name": "History Shortcut",
+            "description": "Opens your past transcriptions from any app."
+          },
           "cancel": {
             "name": "Cancel Shortcut",
             "description": "The keyboard shortcut to cancel the current recording."
@@ -503,8 +508,12 @@
         "description": "Automatically start Handy when you log in to your computer."
       },
       "showTrayIcon": {
-        "label": "Show Tray Icon",
-        "description": "Display the Handy icon in the system tray."
+        "label": "Show in Menu Bar",
+        "description": "Display the Handy icon in the menu bar."
+      },
+      "showDockIcon": {
+        "label": "Show in Dock",
+        "description": "Keep a Handy icon in the Dock. When off, open Handy from the menu bar, the History shortcut or Spotlight."
       },
       "overlay": {
         "style": {
@@ -588,7 +597,9 @@
         "placeholder": "Add a word",
         "add": "Add",
         "remove": "Remove {{word}}",
-        "duplicate": "\"{{word}}\" already exists"
+        "duplicate": "\"{{word}}\" already exists",
+        "importWispr": "Import from Wispr",
+        "nothingToImport": "No new words in Wispr Flow"
       },
       "voiceActivityDetection": {
         "title": "Voice Activity Detection",

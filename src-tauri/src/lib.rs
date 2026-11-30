@@ -109,6 +109,14 @@ fn build_console_filter() -> env_filter::Filter {
     builder.build()
 }
 
+/// Show the window on the History page (tray item and history shortcut).
+pub(crate) fn open_history(app: &AppHandle) {
+    show_main_window(app);
+    if let Err(e) = app.emit("show-history", ()) {
+        log::error!("Failed to emit show-history: {}", e);
+    }
+}
+
 fn show_main_window(app: &AppHandle) {
     if let Some(main_window) = app.get_webview_window("main") {
         if let Err(e) = main_window.unminimize() {
@@ -120,10 +128,14 @@ fn show_main_window(app: &AppHandle) {
         if let Err(e) = main_window.set_focus() {
             log::error!("Failed to focus webview window: {}", e);
         }
+        // A Dock icon only when the user asked for one; the window opens and
+        // takes focus either way.
         #[cfg(target_os = "macos")]
         {
-            if let Err(e) = app.set_activation_policy(tauri::ActivationPolicy::Regular) {
-                log::error!("Failed to set activation policy to Regular: {}", e);
+            if settings::get_settings(app).show_dock_icon {
+                if let Err(e) = app.set_activation_policy(tauri::ActivationPolicy::Regular) {
+                    log::error!("Failed to set activation policy to Regular: {}", e);
+                }
             }
         }
         return;
@@ -160,14 +172,13 @@ fn apply_startup_activation_policy(app: &mut tauri::App, headless_mode: bool) {
         return;
     }
 
-    let cli_args = app.state::<CliArgs>().inner().clone();
     let settings = settings::get_settings(app.handle());
 
-    let should_hide = settings.start_hidden || cli_args.start_hidden;
-    let tray_available = settings.show_tray_icon && !cli_args.no_tray;
-
-    if should_hide && tray_available {
-        log::info!("Starting hidden with tray available: launching as Accessory (no Dock icon)");
+    // Fork: the Dock icon follows its own setting. Without it the app is
+    // reachable from the menu bar, the history shortcut, or by opening Handy
+    // again from Spotlight/Finder (RunEvent::Reopen).
+    if !settings.show_dock_icon {
+        log::info!("Dock icon disabled: launching as Accessory");
         app.set_activation_policy(tauri::ActivationPolicy::Accessory);
     }
 }
@@ -296,6 +307,9 @@ fn initialize_core_logic(app_handle: &AppHandle) {
         .on_menu_event(|app, event| match event.id.as_ref() {
             "settings" => {
                 show_main_window(app);
+            }
+            "history" => {
+                open_history(app);
             }
             "secure_input_warning" => {
                 // Full explanation lives in the settings-window banner
@@ -731,6 +745,7 @@ pub fn run(cli_args: CliArgs) {
             shortcut::delete_post_process_prompt,
             shortcut::set_post_process_selected_prompt,
             shortcut::update_custom_words,
+            shortcut::read_wispr_flow_words,
             shortcut::suspend_all_bindings,
             shortcut::resume_all_bindings,
             shortcut::change_mute_while_recording_setting,
@@ -748,6 +763,7 @@ pub fn run(cli_args: CliArgs) {
             shortcut::change_keyboard_implementation_setting,
             shortcut::get_keyboard_implementation,
             shortcut::change_show_tray_icon_setting,
+            shortcut::change_show_dock_icon_setting,
             shortcut::change_transcribe_accelerator_setting,
             shortcut::change_transcribe_gpu_device,
             shortcut::get_available_accelerators,
@@ -1173,10 +1189,8 @@ pub fn run(cli_args: CliArgs) {
                 #[cfg(target_os = "macos")]
                 {
                     let settings = get_settings(window.app_handle());
-                    let tray_visible =
-                        settings.show_tray_icon && !window.app_handle().state::<CliArgs>().no_tray;
-                    if tray_visible {
-                        // Tray is available: hide the dock icon, app lives in the tray
+                    if !settings.show_dock_icon {
+                        // No Dock icon wanted: the app lives in the background
                         let res = window
                             .app_handle()
                             .set_activation_policy(tauri::ActivationPolicy::Accessory);
@@ -1184,7 +1198,7 @@ pub fn run(cli_args: CliArgs) {
                             log::error!("Failed to set activation policy: {}", e);
                         }
                     }
-                    // No tray: keep the dock icon visible so the user can reopen
+                    // Dock icon wanted: keep it
                 }
             }
             tauri::WindowEvent::ThemeChanged(theme) => {
