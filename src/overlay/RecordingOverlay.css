@@ -30,6 +30,10 @@
                          center longer labels; shared by Live (collapsed) + minimal */
   --ov-open-w: 392px; /* Live panel, expanded */
   --ov-base-h: 40px; /* control-row height (.sbase) */
+  /* Fork: the compact pill (no cancel button) is 80% as tall, half as wide. */
+  --ov-mini-h: 32px;
+  --ov-mini-rest-w: 86px;
+  --ov-mini-work-w: 128px;
   --ov-cap-max-h: 64px; /* max height of the scrolling live-text region */
 }
 /* ============================================================
@@ -157,7 +161,43 @@
   width: var(--ov-rest-w);
 }
 .scard.compact.cworking {
-  width: var(--ov-work-w);
+  width: var(--ov-mini-work-w);
+}
+
+/* Fork: compact pill without a cancel button — 32px tall, dot + waveform only
+   while recording, spinner + label while working. Escape still cancels. */
+.scard.compact {
+  width: var(--ov-mini-rest-w);
+  border-radius: 16px;
+}
+.scard.compact .sbase:not(.snotice) {
+  height: var(--ov-mini-h);
+  padding: 0 10px;
+  grid-template-columns: auto 1fr;
+  gap: 6px;
+}
+.scard.compact .sbase:not(.snotice) .sbase-l {
+  padding-left: 2px;
+}
+.scard.compact .sbase:not(.snotice) .sbase-r {
+  display: none;
+}
+.scard.compact .swave {
+  justify-self: center;
+  gap: 2px;
+  padding-right: 0;
+}
+.scard.compact .swave i {
+  width: 3px;
+}
+.scard.compact .swork-label {
+  justify-self: start;
+  padding: 0;
+  font-size: 11px;
+}
+.scard.compact .sspinner {
+  width: 11px;
+  height: 11px;
 }
 
 /* Notice: badge and title, in the pill and the Live panel. */

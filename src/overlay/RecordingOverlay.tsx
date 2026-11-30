@@ -431,7 +431,7 @@ const RecordingOverlay: React.FC = () => {
 
   // ---- Minimal overlay: exactly one row at a time — waveform (recording), or a
   // spinner + label (transcribing / processing). Never both. The pill animates its
-  // width between them; the cancel button is in both rows so it stays put.
+  // width between them. Fork: no cancel button in the compact pill (Escape cancels).
   const working = state === "transcribing" || state === "processing";
   const workLabel =
     state === "processing" ? t("overlay.processing") : transcribingLabel;
@@ -450,8 +450,8 @@ const RecordingOverlay: React.FC = () => {
         {shownNotice
           ? noticeRow
           : working
-            ? workingRow(workLabel, true)
-            : listeningRow(false, true)}
+            ? workingRow(workLabel, false)
+            : listeningRow(false, false)}
       </div>
     </div>
   );
